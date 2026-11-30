@@ -3,11 +3,11 @@ module github.com/Gitguy268/needle
 go 1.27.2
 
 require (
-	charm.land/bubbletea/v2 v2.1.1
+	charm.land/bubbletea/v2 v2.2.0
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/BurntSushi/toml v1.6.0
 	github.com/charmbracelet/colorprofile v0.4.3
-	github.com/charmbracelet/x/ansi v0.11.9
+	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8
 	github.com/mattn/go-sixel v0.0.14
 	golang.org/x/image v0.48.0
