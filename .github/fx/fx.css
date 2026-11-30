@@ -1,0 +1,117 @@
+/* glassform/fx: small page effects. Plain CSS, no build step.
+   Every motion here switches off under prefers-reduced-motion. */
+
+:root {
+  --fx-ease-out: cubic-bezier(.16, 1, .3, 1);   /* slow out: fast start, soft landing */
+  --fx-ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* small overshoot for follow-through */
+  --fx-dur: 600ms;
+  --fx-stagger: 70ms;
+  --fx-focus: #4b8bff;
+}
+
+/* Keyboard focus is always visible. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--fx-focus);
+  outline-offset: 3px;
+}
+
+/* 1. Film grain over the whole page (or any element with .fx-grain). */
+.fx-grain { position: relative; isolation: isolate; }
+.fx-grain::after, body.fx-grain-page::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  opacity: var(--fx-grain, .08); mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+body.fx-grain-page::after { position: fixed; z-index: 2147483000; }
+
+/* 2. Paper texture: warm fibres for retro pages. */
+.fx-paper {
+  background-color: var(--fx-paper, #f3eee3);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .5' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+
+/* 3. Halftone dots that fade toward one side. */
+.fx-halftone {
+  background-image: radial-gradient(circle, var(--fx-dot, currentColor) 32%, transparent 34%);
+  background-size: var(--fx-dot-size, 8px) var(--fx-dot-size, 8px);
+  mask-image: linear-gradient(var(--fx-dot-dir, 135deg), #000, transparent 75%);
+}
+
+/* 4. Fluted glass: ribbed blur strips over whatever is behind. */
+.fx-fluted {
+  backdrop-filter: blur(var(--fx-flute-blur, 6px)) saturate(1.2);
+  background: repeating-linear-gradient(90deg,
+    rgb(255 255 255 / .16) 0, rgb(255 255 255 / .02) calc(var(--fx-flute, 22px) * .5),
+    rgb(0 0 0 / .08) var(--fx-flute, 22px));
+}
+
+/* 5. Blur-in and word reveal. fx.js splits [data-fx-words] into spans. */
+/* Hidden states only apply once fx.js runs, so a page without JS still shows everything. */
+.fx-blur-in, [data-fx-words] .fx-w { display: inline-block; }
+.fx-ready .fx-blur-in, [data-fx-words] .fx-w {
+  opacity: 0; filter: blur(10px); translate: 0 .35em;
+  transition: opacity var(--fx-dur) var(--fx-ease-out), filter var(--fx-dur) var(--fx-ease-out), translate var(--fx-dur) var(--fx-ease-out);
+  transition-delay: calc(var(--i, 0) * var(--fx-stagger));
+}
+.fx-ready .fx-in.fx-blur-in, .fx-in .fx-w { opacity: 1; filter: none; translate: 0 0; }
+
+/* 6. Reveal on scroll (anticipation is the small drop before it lands). */
+.fx-ready .fx-rise { opacity: 0; translate: 0 24px; transition: opacity var(--fx-dur) var(--fx-ease-out), translate var(--fx-dur) var(--fx-ease-spring); transition-delay: calc(var(--i, 0) * var(--fx-stagger)); }
+.fx-ready .fx-rise.fx-in { opacity: 1; translate: 0 0; }
+
+/* 7. Stacking scroll cards: each card sticks a little lower than the last. */
+.fx-stack { display: grid; gap: var(--fx-stack-gap, 24px); }
+.fx-stack > * { position: sticky; top: calc(var(--fx-stack-top, 72px) + var(--i, 0) * var(--fx-stack-step, 14px)); }
+
+/* 8. Logo marquee. Duplicate the children once in HTML (aria-hidden on the copy). */
+.fx-marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.fx-marquee > .fx-track { display: flex; gap: var(--fx-marquee-gap, 48px); width: max-content; animation: fx-marquee var(--fx-marquee-dur, 30s) linear infinite; }
+.fx-marquee:hover > .fx-track, .fx-marquee:focus-within > .fx-track { animation-play-state: paused; }
+@keyframes fx-marquee { to { translate: calc(-50% - var(--fx-marquee-gap, 48px) / 2) 0; } }
+
+/* 9. Spotlight that follows the pointer (fx.js sets --mx/--my). */
+.fx-spotlight { position: relative; }
+.fx-spotlight::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(var(--fx-spot-size, 360px) circle at var(--mx, 50%) var(--my, 50%), var(--fx-spot, rgb(255 255 255 / .12)), transparent 60%);
+  opacity: 0; transition: opacity .3s;
+}
+.fx-spotlight:hover::before { opacity: 1; }
+
+/* 10. Parallax via scroll-driven animation where supported. */
+@supports (animation-timeline: view()) {
+  .fx-parallax { animation: fx-parallax linear both; animation-timeline: view(); }
+  @keyframes fx-parallax { from { translate: 0 calc(var(--fx-depth, 60px) * -1); } to { translate: 0 var(--fx-depth, 60px); } }
+}
+
+/* 11. Fade-out logo footer: a huge word that fades into the page bottom. */
+.fx-footer-word {
+  font-size: clamp(64px, 18vw, 280px); line-height: .8; font-weight: 800; letter-spacing: -.04em;
+  white-space: nowrap; overflow: hidden; user-select: none;
+  -webkit-mask-image: linear-gradient(#000 10%, transparent 92%); mask-image: linear-gradient(#000 10%, transparent 92%);
+}
+
+/* 12. Pressable buttons: squash on press, quick release (Doherty: answer < 100 ms). */
+.fx-press { transition: scale 90ms var(--fx-ease-out); }
+.fx-press:active { scale: .96; }
+
+/* 13. Shader hero: CSS gradient shows until (or instead of) WebGL. */
+[data-fx-shader] { position: relative; overflow: hidden; background: var(--fx-fallback, linear-gradient(135deg, #2a00ff, #7300ff 45%, #00bfff)); }
+[data-fx-shader] > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-fx-shader] > :not(canvas) { position: relative; z-index: 1; }
+
+/* 14. Page transitions between pages of the same site. */
+@view-transition { navigation: auto; }
+
+/* 15. Modular dot digits: fx.js draws [data-fx-dots] numbers on a 5x5 grid. */
+.fx-dots { display: inline-flex; gap: .25em; }
+.fx-dots svg { height: 1em; width: auto; fill: currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-ready .fx-blur-in, [data-fx-words] .fx-w, .fx-ready .fx-rise { opacity: 1; filter: none; translate: none; transition: none; }
+  .fx-marquee > .fx-track, .fx-parallax { animation: none; }
+  .fx-marquee > .fx-track { flex-wrap: wrap; width: auto; }
+  .fx-marquee [aria-hidden="true"] { display: none; }
+  .fx-press { transition: none; }
+  @view-transition { navigation: none; }
+}

@@ -97,3 +97,10 @@ These projects inspired parts of the design. Nothing was copied from them.
 Demo media
 - The artists, albums, tracks and cover gradients in docs/ are made up and
   were generated for the screenshots (silent audio, ffmpeg gradients).
+
+Project page
+------------
+.github/fx/ is a copy of fx from glassform (MIT, same author). It includes
+.github/fx/vendor/paper-shaders.min.js, a subset of Paper Shaders 0.0.82,
+Copyright 2026 Paper, Apache License 2.0 (licence and NOTICE alongside).
+Powered by Paper Shaders: https://shaders.paper.design
