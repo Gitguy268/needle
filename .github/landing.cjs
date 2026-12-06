@@ -37,7 +37,7 @@ const absolutize = (html) =>
   html
     .replace(/\b(src|srcset)="(?!https?:|data:|#|\/\/)\.?\/?([^"]+)"/g, (_, a, p) => `${a}="${raw}${p}"`)
     .replace(/\bhref="(?!https?:|mailto:|#|\/\/)\.?\/?([^"]+)"/g, (_, p) => `href="${blob}${p}"`);
-const text = (s) => s.replace(/<[^>]+>/g, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+const text = (s) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const isBadge = (img) => /shields\.io|badge\.svg|\/badge\b/i.test(img);
 
@@ -48,8 +48,16 @@ if (opening) { headMd = opening[1]; restMd = md.slice(opening[0].length); }
 const headHtml = absolutize(marked.parse(headMd));
 let body = absolutize(marked.parse(restMd));
 
-const h1 = (headMd || md).match(/^#\s+(.+)$/m) || (headMd || md).match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-const title = text(h1 ? h1[1] : '') || path.basename(slugRepo);
+// First level-1 heading, markdown or HTML (via the lexer, so a "# comment" in a code block never wins).
+const firstH1 = (src) => {
+  for (const t of marked.lexer(src)) {
+    if (t.type === 'heading' && t.depth === 1) return t.text;
+    const m = t.type === 'html' && t.raw.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+    if (m) return m[1];
+  }
+  return '';
+};
+const title = text(firstH1(headMd || md)) || path.basename(slugRepo);
 if (!opening) body = body.replace(/<h1[^>]*>[\s\S]*?<\/h1>\s*/i, ''); // the hero shows it
 
 // Tagline: the first paragraph that is prose, not a row of links or badges.
@@ -58,17 +66,20 @@ const prose = paras.find((p) => !/<img/i.test(p) && text(p.replace(/<a [^>]*>[\s
 const lede = text(prose);
 
 // Hero picture: the first image that is not a badge, from the opening block (or the body).
-const heroImg = [...(headHtml || body).matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).find((i) => !isBadge(i)) || '';
+const firstPicture = (html) => [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).find((i) => !isBadge(i)) || '';
+const headImg = firstPicture(headHtml);
+const heroImg = headImg || firstPicture(body);
 const heroSrc = (heroImg.match(/\ssrc="([^"]+)"/) || [])[1] || '';
 const heroAlt = (heroImg.match(/\salt="([^"]*)"/) || [, title])[1];
-if (!opening && heroImg) body = body.replace(heroImg, ''); // shown in the hero already
+if (heroImg && !headImg) body = body.replace(heroImg, ''); // shown in the hero already
 
 // Install command: the first code block after a heading about installing or starting.
 let install = '';
-let afterInstall = false;
+let installDepth = 0; // depth of the matching heading; its subheadings (### Homebrew) still count
 for (const t of marked.lexer(md)) {
-  if (t.type === 'heading' && t.depth <= 3) afterInstall = /install|quick ?start|get started|^start|run it/i.test(t.text);
-  else if (afterInstall && t.type === 'code' && /^(sh|bash|shell|zsh|console)?$/.test(t.lang || '')) {
+  if (t.type === 'heading' && (!installDepth || t.depth <= installDepth))
+    installDepth = /install|quick ?start|get started|^start|run it/i.test(t.text) ? t.depth : 0;
+  else if (installDepth && t.type === 'code' && /^(sh|bash|shell|zsh|console)?$/.test(t.lang || '')) {
     install = t.text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).slice(0, 3).join('\n');
     break;
   }
@@ -123,7 +134,7 @@ a { color:var(--link); text-underline-offset:3px; }
 .install button { border:0; border-left:1px solid rgb(255 255 255 / .18); background:none; color:#fff; font:13px var(--mono); padding:0 16px; cursor:pointer; min-width:72px; }
 .shot { margin:0; border-radius:14px; overflow:hidden; box-shadow:0 30px 60px -20px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .12); background:${pal[1]}; }
 .shot img { display:block; width:100%; height:auto; aspect-ratio:16/10; object-fit:contain; } /* reserves space: no layout shift */
-@media (min-width:980px) { .hero-in { grid-template-columns:minmax(0,5fr) minmax(0,6fr); align-items:center; padding-top:20px; } .top { grid-column:1 / -1; } }
+@media (min-width:980px) { .hero:not(.no-shot) .hero-in { grid-template-columns:minmax(0,5fr) minmax(0,6fr); align-items:center; padding-top:20px; } .top { grid-column:1 / -1; } }
 .layout { max-width:1180px; margin:0 auto; padding:48px 20px 24px; display:grid; gap:40px; grid-template-columns:minmax(0,1fr); }
 @media (min-width:980px) { .layout { grid-template-columns:200px minmax(0,1fr); } .toc { position:sticky; top:24px; align-self:start; } }
 .toc { font-size:14px; } .toc p { font:12px var(--mono); color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin:0 0 8px; }
@@ -151,7 +162,7 @@ footer .fx-footer-word { font-family:var(--serif); font-weight:600; color:var(--
 </head>
 <body class="fx-grain-page">
 <a class="skip" href="#readme">Skip to the docs</a>
-<header class="hero" data-fx-shader="mesh" data-colors="${pal.join(',')}" data-speed="0.25">
+<header class="hero${heroSrc ? '' : ' no-shot'}" data-fx-shader="mesh" data-colors="${pal.join(',')}" data-speed="0.25">
   <div class="hero-in">
     <nav class="top" aria-label="Project"><span class="owner">${attr(slugRepo.split('/')[0])} /</span><span style="margin-right:auto">${attr(title)}</span><a href="${repoUrl}">GitHub</a><a href="${repoUrl}/releases">Releases</a></nav>
     <div>
