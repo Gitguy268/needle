@@ -12,7 +12,7 @@ require (
 	github.com/mattn/go-sixel v0.0.14
 	golang.org/x/image v0.48.0
 	golang.org/x/term v0.48.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
