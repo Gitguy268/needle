@@ -15,9 +15,7 @@ A terminal music player with a full-screen TUI, a no-TUI mode that keeps your sh
 
 </div>
 
-<!-- live-links -->
 **Project page:** [gitguy268.github.io/needle](https://gitguy268.github.io/needle/) · [needle-theta-rosy.vercel.app](https://needle-theta-rosy.vercel.app)
-<!-- /live-links -->
 
 ## Install with Homebrew
 
@@ -28,7 +26,6 @@ brew install gitguy268/tap/needle-player
 
 Installs the `needle` command. mpv is recommended on macOS (`brew install mpv`); on Linux it is installed for you.
 
-<!-- run-steps:start -->
 ## Run it locally, step by step
 
 1. **Install [mpv](https://mpv.io):** `brew install mpv` on macOS or `sudo apt install mpv` on Debian and Ubuntu.
@@ -55,7 +52,6 @@ Installs the `needle` command. mpv is recommended on macOS (`brew install mpv`);
    ```
 
    Run `./needle` on its own for the full-screen player. See [Keys](#keys) below for how to quit and navigate.
-<!-- run-steps:end -->
 
 ## Features
 
