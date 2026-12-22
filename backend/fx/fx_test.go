@@ -18,27 +18,30 @@ type stubHelper struct {
 	mu       sync.Mutex
 	calls    int
 	block    chan struct{}
-	canceled chan struct{}
-	cancel   sync.Once
+	canceled chan struct{} // set while a render is in flight
+	started  chan struct{}
 	done     chan struct{}
 	doneOnce sync.Once
 	err      error
 }
 
 func newStubHelper() *stubHelper {
-	return &stubHelper{canceled: make(chan struct{}), done: make(chan struct{})}
+	return &stubHelper{started: make(chan struct{}, 8), done: make(chan struct{})}
 }
 
 func (s *stubHelper) render(_, dst string, _ []Plugin) error {
 	s.mu.Lock()
 	s.calls++
 	block, err := s.block, s.err
+	canceled := make(chan struct{})
+	s.canceled = canceled
 	s.mu.Unlock()
+	s.started <- struct{}{}
 	defer s.doneOnce.Do(func() { close(s.done) })
 	if block != nil {
 		select {
 		case <-block:
-		case <-s.canceled:
+		case <-canceled:
 			return errors.New("canceled")
 		}
 	}
@@ -48,7 +51,15 @@ func (s *stubHelper) render(_, dst string, _ []Plugin) error {
 	return os.WriteFile(dst, bytes.Repeat([]byte{0}, 100), 0o600)
 }
 
-func (s *stubHelper) Cancel() { s.cancel.Do(func() { close(s.canceled) }) }
+// Cancel only affects a render in flight, like the real renderer.
+func (s *stubHelper) Cancel() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.canceled != nil {
+		close(s.canceled)
+		s.canceled = nil
+	}
+}
 
 func (s *stubHelper) Close() error { return nil }
 
@@ -159,6 +170,7 @@ func TestStopCancelsRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitBackendEvent(t, b.Events(), core.EvLoading)
+	<-h.started
 	if err := b.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -247,6 +259,11 @@ func TestStaleBackendEventsAreDroppedWhileLoading(t *testing.T) {
 	base.Send(core.BackendEvent{Kind: core.EvEOF})
 	base.Send(core.BackendEvent{Kind: core.EvPosition, Position: 12})
 	base.Send(core.BackendEvent{Kind: core.EvTitle, Title: "old stream"})
+	// Events are forwarded in order, so the next one out must be this marker.
+	base.Send(core.BackendEvent{Kind: core.EvLoading, Path: "marker"})
+	if ev := <-b.Events(); ev.Path != "marker" {
+		t.Fatalf("stale event got through: %+v", ev)
+	}
 	close(h.block)
 	waitBackendEvent(t, b.Events(), core.EvReady)
 	noBackendEvent(t, b.Events())
